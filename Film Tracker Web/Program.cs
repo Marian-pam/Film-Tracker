@@ -1,6 +1,24 @@
 using Film_Tracker_Web.Components;
 
+using Film_Tracker_Web.Data;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
+
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddDbContextFactory<ApplicationDbContext>(options =>
+    options.UseSqlite(
+        builder.Configuration.GetConnectionString("DefaultConnection")));
+
+builder.Services.AddDefaultIdentity<IdentityUser>(options =>
+    options.SignIn.RequireConfirmedAccount = false)
+    .AddEntityFrameworkStores<ApplicationDbContext>();
+
+builder.Services.AddCascadingAuthenticationState();
+
+
+builder.Services.AddRazorPages();
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
@@ -18,7 +36,13 @@ if (!app.Environment.IsDevelopment())
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
 
+app.UseAuthentication();
+app.UseAuthorization();
+
+
 app.UseAntiforgery();
+
+app.MapRazorPages();
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()

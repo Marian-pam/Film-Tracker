@@ -4,19 +4,31 @@
 @* This tells the page to look inside your new Models folder*@
 @using Film_Tracker_Web.Models
 
+@using System.Security.Claims
+@using Microsoft.EntityFrameworkCore
+@using Film_Tracker_Web.Data
+@using Microsoft.AspNetCore.Components.Authorization
+
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+
+@inject IConfiguration Configuration
+
 <PageTitle>Film Tracker</PageTitle>
 
 <h1> Film Tracker</h1>
 <p>Search for a film or TV show to find out where it's streaming.</p>
 
 @* --- The Search Bar --- *@
-<div style="margin-bottom: 20px;">
-    @* @bind connects what the user types directly into our C# searchQuery variable *@
-    <input @bind="searchQuery" placeholder="e.g. Avatar" style="padding: 5px; width: 300px;" />
-    
-    @* @onclick tells the button to run our PerformSearch C# method! *@
-    <button title="Click to Search" @onclick="PerformSearch" style="padding: 5px 10px; ">Search</button>
-</div>
+
+<form @onsubmit="PerformSearch" @onsubmit:preventDefault
+    style="margin-bottom: 20px;">
+    <input @bind="searchQuery" placeholder="e.g. Avatar"
+        style="padding: 5px; width: 300px;" />
+    <button type="submit" style="padding: 5px 10px;">Search</button>
+    </form>
+
 
 <hr />
 @*<h1></h1> (1,2,3,4,5,6) Headings, above Paragraphs*@
@@ -57,6 +69,13 @@
 <sub>Test</sub>
 <sup>Test</sup>*@
 
+
+
+
+@if (!string.IsNullOrWhiteSpace(wishlistMessage))
+{
+    <p role="status">@wishlistMessage</p>
+}
 
 
 
@@ -139,6 +158,17 @@ else if (searchResults != null)
     private Media selectedMedia;
     private List<ProviderInfo> currentProviders;
 
+
+    private string GetTmdbApiKey()
+    {
+        var apiKey = Configuration["TMDB:ApiKey"];
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            throw new InvalidOperationException("TMDB API key is not configured.");
+        }
+        return Uri.EscapeDataString(apiKey);
+    }
+
     // This method runs when the Search button is clicked
     private async Task PerformSearch()
     {
@@ -153,7 +183,7 @@ else if (searchResults != null)
         // This is your exact C# console code!
         using HttpClient client = new HttpClient();
         string safeSearchQuery = Uri.EscapeDataString(searchQuery);
-        string url = $"https://api.themoviedb.org/3/search/multi?query={safeSearchQuery}&api_key=c59abf43762dd8a06f11594d0d89b6cf";
+        string url = $"https://api.themoviedb.org/3/search/multi?query={safeSearchQuery}&api_key={GetTmdbApiKey()}";
 
         HttpResponseMessage response = await client.GetAsync(url);
         string rawData = await response.Content.ReadAsStringAsync();
@@ -177,9 +207,10 @@ else if (searchResults != null)
         using HttpClient client = new HttpClient();
 
         string urlType = media.MediaType == "tv" ? "tv" : "movie";
-        string url = $"https://api.themoviedb.org/3/{urlType}/{media.Id}/watch/providers?api_key=c59abf43762dd8a06f11594d0d89b6cf";
+        string url = $"https://api.themoviedb.org/3/{urlType}/{media.Id}/watch/providers?api_key={GetTmdbApiKey()}";
 
         HttpResponseMessage response = await client.GetAsync(url);
+        response.EnsureSuccessStatusCode();
         string rawData = await response.Content.ReadAsStringAsync();
         ProviderResponse providerData = JsonSerializer.Deserialize<ProviderResponse>(rawData);
 
@@ -194,9 +225,44 @@ else if (searchResults != null)
         }
     }
 
+    private string? wishlistMessage;
+
     private async Task AddWishlist(Media media)
     {
-        throw new NotImplementedException();
+        var authenticationState =
+            await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var user = authenticationState.User;
+        var userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        if (user.Identity?.IsAuthenticated != true || string.IsNullOrEmpty(userId))
+        {
+            wishlistMessage = "Please log in to save items to your wishlist.";
+            return;
+        }
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+
+        bool alreadySaved = await db.WishlistItems.AnyAsync(item =>
+            item.TmdbId == media.Id &&
+            item.MediaType == media.MediaType &&
+            item.UserId == userId);
+
+        if (alreadySaved)
+        {
+            wishlistMessage = $"{media.DisplayName} is already in your wishlist.";
+            return;
+        }
+
+        db.WishlistItems.Add(new Wishlist
+            {
+                TmdbId = media.Id,
+                Title = media.DisplayName,
+                MediaType = media.MediaType,
+                UserId = userId
+        });
+
+        await db.SaveChangesAsync();
+        wishlistMessage = $"{media.DisplayName} added to your wishlist.";
     }
 
 }
