@@ -11,7 +11,7 @@ string safeSearchQuery = Uri.EscapeDataString(userInput); // If the user adds a 
 
 // API
 // URL for search query
-string url = $"https://api.themoviedb.org/3/search/multi?query={safeSearchQuery}&api_key=c59abf43762dd8a06f11594d0d89b6cf";
+string url = $"https://api.themoviedb.org/3/search/multi?query={safeSearchQuery}&api_key=";
 HttpResponseMessage response = await client.GetAsync(url); // Wait for the browser to get the response
 string rawData = await response.Content.ReadAsStringAsync(); // Read the text from the response
 
@@ -41,7 +41,7 @@ if (movieData.Results.Count > 0) // Make sure we find a movie before continuing
     Media topMovie = movieData.Results[selectedIndex]; // Grab the first movie in the results
     Console.WriteLine($"\nLooking up streaming services for: {topMovie.Title}...");
 
-    string providerUrl = $"https://api.themoviedb.org/3/movie/{topMovie.Id}/watch/providers?api_key=c59abf43762dd8a06f11594d0d89b6cf";
+    string providerUrl = $"https://api.themoviedb.org/3/movie/{topMovie.Id}/watch/providers?api_key=";
     HttpResponseMessage providerResponse = await client.GetAsync(providerUrl); // Wait for the browser to get the response and save it to a new variable
     string providerRawData = await providerResponse.Content.ReadAsStringAsync(); // Read the internet data as a string
     // (Don't need it) Console.WriteLine(providerRawData); // Print the internet data to the screen

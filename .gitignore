@@ -361,3 +361,9 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+
+# Local SQLite database files
+Film Tracker Web/filmtracker.db
+Film Tracker Web/filmtracker.db-shm
+Film Tracker Web/filmtracker.db-wal
